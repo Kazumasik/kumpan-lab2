@@ -1,55 +1,44 @@
+import asyncio
 from googletrans import Translator, LANGUAGES
 
-translator = Translator()
 
+async def TransLate(text: str, lang: str) -> str:
+    lang = lang.lower()
 
-def TransLate(text: str, lang: str) -> str:
-    try:
-        lang_lower = lang.lower()
+    if lang in LANGUAGES:
+        lang_code = lang
+    else:
         lang_code = None
+        for code, name in LANGUAGES.items():
+            if name.lower() == lang:
+                lang_code = code
+                break
 
-        if lang_lower in LANGUAGES.values():
-            for code, name in LANGUAGES.items():
-                if name == lang_lower:
-                    lang_code = code
-                    break
-        elif lang_lower in LANGUAGES:
-            lang_code = lang_lower
-        else:
-            return f"Помилка: невідома мова '{lang}'"
+    if not lang_code:
+        return f"Помилка: невідома мова '{lang}'"
 
-        translation = translator.translate(text, dest=lang_code)
-        return translation.text
-
-    except Exception as e:
-        return f"Помилка перекладу: {str(e)}"
+    async with Translator() as translator:
+        result = await translator.translate(text, dest=lang_code)
+    return result.text
 
 
-def LangDetect(text: str) -> str:
-    try:
-        detection = translator.detect(text)
-        lang_name = LANGUAGES.get(detection.lang, "Невідома")
-        return f"Мова: {lang_name} ({detection.lang}), Confidence: {detection.confidence}"
-
-    except Exception as e:
-        return f"Помилка визначення мови: {str(e)}"
+async def LangDetect(text: str):
+    async with Translator() as translator:
+        info = await translator.detect(text)
+    return info
 
 
 def CodeLang(lang: str) -> str:
-    try:
-        lang_lower = lang.lower()
+    lang = lang.lower()
 
-        if lang_lower in LANGUAGES:
-            return f"Код '{lang}' відповідає мові: {LANGUAGES[lang_lower]}"
+    if lang in LANGUAGES:
+        return LANGUAGES[lang].capitalize()
 
-        for code, name in LANGUAGES.items():
-            if name == lang_lower:
-                return f"Мова '{lang}' має код: {code}"
+    for code, name in LANGUAGES.items():
+        if name.lower() == lang:
+            return code
 
-        return f"Помилка: невідома мова або код '{lang}'"
-
-    except Exception as e:
-        return f"Помилка: {str(e)}"
+    return f"Помилка: мова '{lang}' не знайдена!"
 
 
 def main():
@@ -77,7 +66,7 @@ def main():
                 print("Помилка: мова не може бути порожньою")
                 continue
 
-            result = TransLate(text, lang)
+            result = asyncio.run(TransLate(text, lang))
             print(f"\nРезультат перекладу: {result}")
 
         elif choice == "2":
@@ -86,8 +75,10 @@ def main():
                 print("Помилка: текст не може бути порожнім")
                 continue
 
-            result = LangDetect(text)
-            print(f"\n{result}")
+            result = asyncio.run(LangDetect(text))
+            lang_name = LANGUAGES.get(result.lang, "Невідома")
+            print(f"\nМова: {lang_name} ({result.lang})")
+            print(f"Точність визначення: {result.confidence}")
 
         elif choice == "3":
             lang = input("\nВведіть код або назву мови: ").strip()
@@ -96,7 +87,12 @@ def main():
                 continue
 
             result = CodeLang(lang)
-            print(f"\n{result}")
+            if lang.lower() in LANGUAGES:
+                print(f"\nКод '{lang}' відповідає мові: {result}")
+            elif any(name.lower() == lang.lower() for name in LANGUAGES.values()):
+                print(f"\nМова '{lang}' має код: {result}")
+            else:
+                print(f"\n{result}")
 
         elif choice == "4":
             print("\nДо побачення!")
